@@ -4,7 +4,7 @@ A premium, responsive trading-analysis dashboard that keeps TradingView as a vis
 
 ## What is included
 
-- Demo-only local login gate for opening the dashboard.
+- Password login, checked by the server before any analysis, market data or calendar request.
 - TradingView Advanced Chart widget for visual preview only.
 - Economic calendar display for visual review.
 - Automatic AI Analysis panel with asset, strategy mode, risk profile, analysis depth, API status, and last-analysis time.
@@ -52,7 +52,6 @@ AZURE_OPENAI_DEPLOYMENT=your_azure_openai_deployment_here
 MARKET_DATA_PROVIDER=twelvedata
 MARKET_DATA_API_KEY=your_market_data_api_key_here
 MARKET_DATA_OUTPUT_SIZE=250
-MARKET_DATA_TIMEZONE=UTC
 
 ECONOMIC_CALENDAR_PROVIDER=fmp
 # Uses FMP /stable/economic-calendar first, with /api/v3/economic_calendar as a safe fallback.
@@ -61,6 +60,9 @@ ECONOMIC_CALENDAR_API_KEY=your_economic_calendar_api_key_here
 FMP_API_KEY=your_fmp_api_key_here
 
 ALLOWED_ORIGIN=https://yourdomain.com
+
+# Required. Password for analysis, market data and calendar routes. Use 16+ random characters.
+DASHBOARD_ACCESS_KEY=
 
 # Optional durable server-side rate limiting. If omitted, serverless routes use
 # an in-memory fallback that is not enough for broad public production traffic.
@@ -87,6 +89,8 @@ The dashboard must not fake live data. If no provider key is configured, the bac
 
 ## Security controls
 
+- Paid routes require `DASHBOARD_ACCESS_KEY` and reject every request when it is not set.
+- A Buy or Sell setup is blocked when the calendar is unverified, prices are out of date, volatility is extreme, or the scorecard parts add up to less than 8.
 - Production origin protection fails closed when `ALLOWED_ORIGIN` is missing.
 - POST JSON routes require `Content-Type: application/json`.
 - `/api/analyze`, market data, and economic calendar routes have route-specific rate limits.
@@ -112,6 +116,7 @@ vercel dev
 ## Checks
 
 ```bash
+npm test
 npm run check:syntax
 npm run test:security
 npm run test:api

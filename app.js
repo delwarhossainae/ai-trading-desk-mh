@@ -1,4 +1,5 @@
-const DEMO_LOGIN_NOTE = 'Session: Local browser session | Authentication: Not enabled';
+const DEMO_LOGIN_NOTE = 'Session: Browser tab session | Password checked by the server on each analysis';
+const ACCESS_KEY_STORAGE = 'mh_access_key'; // sessionStorage only, so it never enters backups
 const BACKUP_SCHEMA = 'ai-trading-desk-mh-local-backup';
 const BACKUP_VERSION = 2;
 const MAX_BACKUP_FILE_BYTES = 1024 * 1024;
@@ -121,7 +122,7 @@ function init() {
 
 function bindEvents() {
   $('loginForm').addEventListener('submit', onLogin);
-  $('logoutBtn').addEventListener('click', () => { localStorage.removeItem('mh_session'); showLogin(); });
+  $('logoutBtn').addEventListener('click', () => { localStorage.removeItem('mh_session'); sessionStorage.removeItem(ACCESS_KEY_STORAGE); showLogin(); });
   $('themeToggle').addEventListener('click', toggleTheme);
   $('reloadChart').addEventListener('click', loadTradingViewChart);
   $('reloadCalendar').addEventListener('click', loadCalendarWidget);
@@ -155,18 +156,19 @@ function hydrateSelects() {
 
 function hydrateSession() {
   document.documentElement.setAttribute('data-theme', localStorage.getItem('mh_theme') || 'dark');
-  if (localStorage.getItem('mh_session') === 'active') showDashboard(); else showLogin();
+  if (localStorage.getItem('mh_session') === 'active' && sessionStorage.getItem(ACCESS_KEY_STORAGE)) showDashboard(); else showLogin();
 }
 
 function onLogin(event) {
   event.preventDefault();
   if ($('loginUser').value.trim() && $('loginPass').value.trim()) {
     localStorage.setItem('mh_session', 'active');
+    sessionStorage.setItem(ACCESS_KEY_STORAGE, $('loginPass').value.trim());
     localStorage.setItem('mh_session_note', DEMO_LOGIN_NOTE);
     $('loginError').textContent = '';
     showDashboard();
   } else {
-    $('loginError').textContent = 'Enter any username and password to open the demo-only local dashboard.';
+    $('loginError').textContent = 'Enter a username and the dashboard password.';
   }
 }
 
@@ -393,6 +395,11 @@ async function runAiAnalysis() {
     $('saveAnalysisToJournal').disabled = !lastAnalysis;
     updateReviewButtonState();
     showToast(message, 'error');
+    if (error.status === 401) {
+      sessionStorage.removeItem(ACCESS_KEY_STORAGE);
+      showLogin();
+      $('loginError').textContent = message;
+    }
   } finally {
     isAnalysisRunning = false;
     stopAnalysisLoadingMessages();
@@ -420,7 +427,7 @@ async function postJson(url, payload) {
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Access-Key': encodeURIComponent(sessionStorage.getItem(ACCESS_KEY_STORAGE) || '') },
       body: JSON.stringify(payload),
       signal: controller.signal
     });
@@ -574,6 +581,8 @@ function updateReviewButtonState() {
 function formatAnalysisError(error) {
   if (error.name === 'AbortError') return 'Analysis request timed out. The backend may still be processing. Try Fast mode or retry in a moment.';
   const codeMessages = {
+    ACCESS_DENIED: 'Wrong dashboard password. Sign in again.',
+    ACCESS_NOT_CONFIGURED: 'Set DASHBOARD_ACCESS_KEY in Vercel, then redeploy.',
     ANALYSIS_TIMEOUT: 'Analysis request timed out. Try Fast mode, reduce analysis depth, or retry.',
     MARKET_DATA_TIMEOUT: 'Market data provider was slow. Analysis may be limited to Watch/No Trade.',
     ECONOMIC_EVENTS_TIMEOUT: 'Economic calendar provider was slow. News risk is unverified.',
@@ -878,7 +887,7 @@ function exportLocalBackup() { downloadFile(`ai-trading-desk-backup-${todayStamp
 function getAppLocalStorageData() { const data = {}; for (let i = 0; i < localStorage.length; i += 1) { const key = localStorage.key(i); if (key && key.startsWith('mh_')) data[key] = localStorage.getItem(key); } return data; }
 function importLocalBackup(event) { const file = event.target.files?.[0]; if (!file) return; if (file.size > MAX_BACKUP_FILE_BYTES) { showBackupStatus('Backup file is invalid or too large.', 'error'); event.target.value = ''; return; } const reader = new FileReader(); reader.onload = () => { try { const payload = JSON.parse(reader.result); validateBackupPayload(payload); Object.entries(payload.data).forEach(([key, value]) => { localStorage.setItem(key, value); }); setJournal(getJournal()); hydrateSession(); renderJournal(); showBackupStatus('JSON backup imported successfully.', 'success'); } catch (error) { showBackupStatus(error.message || 'Backup file is invalid or too large.', 'error'); } finally { event.target.value = ''; } }; reader.readAsText(file); }
 function validateBackupPayload(payload) { if (!payload || payload.schema !== BACKUP_SCHEMA || !payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) throw new Error('Backup file is invalid or too large.'); const entries = Object.entries(payload.data); const totalSize = entries.reduce((sum, [key, value]) => sum + key.length + (typeof value === 'string' ? value.length : MAX_IMPORTED_STORAGE_BYTES), 0); if (totalSize > MAX_IMPORTED_STORAGE_BYTES) throw new Error('Backup file is invalid or too large.'); entries.forEach(([key, value]) => { if (!key.startsWith('mh_') || /(?:token|secret|api[_-]?key|password|passwd|private[_-]?key)/i.test(key) || typeof value !== 'string') throw new Error('Backup file is invalid or too large.'); }); if (payload.data.mh_journal !== undefined) { const journal = JSON.parse(payload.data.mh_journal); if (!Array.isArray(journal)) throw new Error('Backup file is invalid or too large.'); } }
-function clearAllLocalData() { if (!window.confirm('Clear all local dashboard data in this browser?')) return; Object.keys(getAppLocalStorageData()).forEach((key) => localStorage.removeItem(key)); lastAnalysis = null; hydrateSession(); setDefaultJournalDate(); renderJournal(); renderAutoScorecard(); showToast('Local data cleared.', 'success'); }
+function clearAllLocalData() { if (!window.confirm('Clear all local dashboard data in this browser?')) return; Object.keys(getAppLocalStorageData()).forEach((key) => localStorage.removeItem(key)); sessionStorage.removeItem(ACCESS_KEY_STORAGE); lastAnalysis = null; hydrateSession(); setDefaultJournalDate(); renderJournal(); renderAutoScorecard(); showToast('Local data cleared.', 'success'); }
 
 function showAutosave() { const indicator = $('autosaveIndicator'); indicator.textContent = 'Autosaved locally'; indicator.classList.add('saved'); setTimeout(() => indicator.classList.remove('saved'), 1200); }
 function showBackupStatus(message, type) { $('backupStatus').textContent = message; $('backupStatus').className = `backup-status ${type || ''}`; }

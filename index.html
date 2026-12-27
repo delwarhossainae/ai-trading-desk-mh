@@ -12,8 +12,8 @@
     <section id="loginView" class="login-view" aria-labelledby="loginTitle">
       <div class="login-card glass-card">
         <p class="eyebrow">AI Trading Desk MH — Automatic AI Analysis MVP</p>
-        <h1 id="loginTitle">Demo Local Access</h1>
-        <p class="muted"><strong>Demo only:</strong> this is not real authentication. It only stores a local browser session for the dashboard preview.</p>
+        <h1 id="loginTitle">Dashboard Access</h1>
+        <p class="muted">Enter the dashboard password. The server checks it before running any analysis.</p>
         <div class="notice-box demo-notice">API keys must stay in backend/serverless environment variables. Never paste OpenAI, Claude, broker, or market-data keys into this frontend.</div>
         <form id="loginForm" class="form-grid">
           <label>Username <input id="loginUser" autocomplete="username" placeholder="Username" required /></label>
@@ -170,7 +170,7 @@
     </section>
   </div>
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script src="app.js?v=20260618-analyze-flow-fix"></script>
+  <script src="app.js?v=20261227-access-key"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const providerOptions = [
