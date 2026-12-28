@@ -1,18 +1,15 @@
-# AI Trading Desk MH — Automatic AI Analysis MVP
+# AI Trading Desk MH — Chart Scan
 
-A premium, responsive trading-analysis dashboard that keeps TradingView as a visual chart preview while moving automatic AI analysis to secure backend/serverless API routes.
+Eight TradingView timeframes (Monthly, Weekly, Daily, H4, H1, M30, M15, M5) and an economic calendar on one screen. **Scan charts** takes a picture of each and sends the nine pictures to Claude or OpenAI. No market-data or calendar API is needed for a scan.
 
-## What is included
+## How a scan works
 
-- Demo-only local login gate for opening the dashboard.
-- TradingView Advanced Chart widget for visual preview only.
-- Economic calendar display for visual review.
-- Automatic AI Analysis panel with asset, strategy mode, risk profile, analysis depth, API status, and last-analysis time.
-- Serverless API route structure for `/api/market-data`, `/api/economic-events`, and `/api/analyze`.
-- Standalone `/api/review` is disabled; use `/api/analyze` with a reviewer provider.
-- Provider abstraction for forex/metals, crypto, oil, and stocks market-data adapters.
-- Auto 10-point scorecard, trade journal, CSV export, PDF / print export, and JSON local backup export/import.
-- Dark/light mode and mobile-first responsive layout.
+- Pick a pair; all charts and the calendar follow it.
+- Press **Scan charts** and allow the browser to share **this tab**. One-click capture needs Chrome or Edge on a computer. Elsewhere, use **Upload screenshots** (nine images, named so they sort in the order above, calendar last).
+- `/api/scan` checks the dashboard password, sends the pictures to the AI, then applies the rules in `lib/safety/scanRules.js`. Unreadable or mismatched pictures, news risk, or Weekly/Daily disagreement give **No Trade**.
+- A scan needs `DASHBOARD_ACCESS_KEY` plus `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. `ANTHROPIC_MODEL` and `OPENAI_MODEL` override the defaults.
+- The journal, position-size calculator, CSV/PDF export and backup stay in the browser.
+- The earlier `/api/analyze` routes are still on the server but the page no longer calls them.
 
 ## Safety and trading rules
 
@@ -34,7 +31,7 @@ OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_MODEL=gpt-5-mini
 
 ANTHROPIC_API_KEY=your_anthropic_api_key_here
-ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_MODEL=claude-opus-5-6
 
 XAI_API_KEY=your_xai_api_key_here
 XAI_MODEL=grok-4
@@ -52,7 +49,6 @@ AZURE_OPENAI_DEPLOYMENT=your_azure_openai_deployment_here
 MARKET_DATA_PROVIDER=twelvedata
 MARKET_DATA_API_KEY=your_market_data_api_key_here
 MARKET_DATA_OUTPUT_SIZE=250
-MARKET_DATA_TIMEZONE=UTC
 
 ECONOMIC_CALENDAR_PROVIDER=fmp
 # Uses FMP /stable/economic-calendar first, with /api/v3/economic_calendar as a safe fallback.
@@ -61,6 +57,9 @@ ECONOMIC_CALENDAR_API_KEY=your_economic_calendar_api_key_here
 FMP_API_KEY=your_fmp_api_key_here
 
 ALLOWED_ORIGIN=https://yourdomain.com
+
+# Required. Password for analysis, market data and calendar routes. Use 16+ random characters.
+DASHBOARD_ACCESS_KEY=
 
 # Optional durable server-side rate limiting. If omitted, serverless routes use
 # an in-memory fallback that is not enough for broad public production traffic.
@@ -87,6 +86,8 @@ The dashboard must not fake live data. If no provider key is configured, the bac
 
 ## Security controls
 
+- Paid routes require `DASHBOARD_ACCESS_KEY` and reject every request when it is not set.
+- A Buy or Sell setup is blocked when the calendar is unverified, prices are out of date, volatility is extreme, or the scorecard parts add up to less than 8.
 - Production origin protection fails closed when `ALLOWED_ORIGIN` is missing.
 - POST JSON routes require `Content-Type: application/json`.
 - `/api/analyze`, market data, and economic calendar routes have route-specific rate limits.
@@ -112,6 +113,7 @@ vercel dev
 ## Checks
 
 ```bash
+npm test
 npm run check:syntax
 npm run test:security
 npm run test:api

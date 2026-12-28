@@ -3,204 +3,160 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Automatic AI Analysis — AI Trading Desk MH</title>
-  <meta name="description" content="AI Trading Desk MH Automatic AI Analysis MVP for secure serverless market analysis, TradingView preview, scorecard discipline, local journal backup, and risk-managed decision support." />
-  <link rel="stylesheet" href="styles.css" />
+  <title>AI Trading Desk MH — Chart Scan</title>
+  <meta name="description" content="Scan eight TradingView timeframes and an economic calendar with Claude or OpenAI, with rule-based safety checks and a local trade journal." />
+  <link rel="stylesheet" href="styles.css?v=20261229" />
 </head>
 <body>
   <div class="app-shell">
     <section id="loginView" class="login-view" aria-labelledby="loginTitle">
-      <div class="login-card glass-card">
-        <p class="eyebrow">AI Trading Desk MH — Automatic AI Analysis MVP</p>
-        <h1 id="loginTitle">Demo Local Access</h1>
-        <p class="muted"><strong>Demo only:</strong> this is not real authentication. It only stores a local browser session for the dashboard preview.</p>
-        <div class="notice-box demo-notice">API keys must stay in backend/serverless environment variables. Never paste OpenAI, Claude, broker, or market-data keys into this frontend.</div>
+      <div class="login-card card">
+        <span class="brand-mark" aria-hidden="true">MH</span>
+        <h1 id="loginTitle">AI Trading Desk</h1>
+        <p class="muted">Enter your dashboard password. The server checks it on every scan.</p>
         <form id="loginForm" class="form-grid">
-          <label>Username <input id="loginUser" autocomplete="username" placeholder="Username" required /></label>
-          <label>Password <input id="loginPass" type="password" autocomplete="current-password" placeholder="Password" required /></label>
-          <button class="primary-btn" type="submit">Open AI Dashboard</button>
+          <label>Username <input id="loginUser" autocomplete="username" required /></label>
+          <label>Password <input id="loginPass" type="password" autocomplete="current-password" required /></label>
+          <button class="btn btn-primary" type="submit">Open dashboard</button>
           <p id="loginError" class="error-text" role="alert"></p>
         </form>
       </div>
     </section>
 
-    <section id="dashboardView" class="dashboard-view hidden" aria-label="Trading dashboard">
-      <div class="dashboard-container">
-        <header class="topbar glass-card">
-          <div>
-            <p class="eyebrow">MH AI Trading Workflow</p>
-            <h1>AI Trading Desk MH — Automatic AI Analysis MVP</h1>
-            <p class="muted">Secure serverless AI analysis workflow with TradingView visual preview, economic-risk context, auto scorecard, local journal, and export backup.</p>
-          </div>
-          <div class="topbar-actions">
-            <span id="autosaveIndicator" class="autosave-indicator" role="status" aria-live="polite">Autosave ready</span>
-            <button id="themeToggle" class="ghost-btn" type="button">Light Mode</button>
-            <button id="logoutBtn" class="danger-btn" type="button">Logout</button>
-          </div>
-        </header>
+    <section id="dashboardView" class="hidden" aria-label="Trading dashboard">
+      <header class="appbar card">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">MH</span><h1>AI Trading Desk</h1></div>
+        <nav class="view-nav" aria-label="Sections">
+          <button type="button" data-view="trade">Scan</button>
+          <button type="button" data-view="journal">Journal</button>
+          <button type="button" data-view="settings">Settings</button>
+        </nav>
+        <span id="autosaveIndicator" class="autosave" role="status" aria-live="polite">Saved on this device</span>
+      </header>
 
-        <div class="disclaimer-grid" aria-label="Important disclaimers">
-          <div class="notice-box"><strong>AI-assisted disclaimer:</strong> This dashboard provides AI-assisted analysis for education and decision support only. It does not guarantee profit and does not execute trades.</div>
-          <div class="notice-box risk-notice"><strong>Trading risk warning:</strong> Forex, commodities, crypto, and CFDs can cause significant losses. Never trade money you cannot afford to lose.</div>
-          <div class="notice-box"><strong>Security:</strong> OpenAI, Anthropic, market-data, and calendar keys must be configured only as backend/serverless environment variables.</div>
+      <main>
+        <div data-panel="trade">
+          <section class="command-bar card" aria-label="Scan controls">
+            <label class="pair-field">Pair <select id="assetSelect"></select></label>
+            <label>Strategy <select id="strategyMode"><option>Scalping</option><option selected>Intraday</option><option>Swing</option></select></label>
+            <label>Risk profile <select id="riskProfile"><option>Conservative</option><option selected>Balanced</option><option>Aggressive</option></select></label>
+            <label>AI <select id="primaryProvider"><option value="anthropic">Claude</option><option value="openai">OpenAI</option></select></label>
+            <button id="scanButton" class="btn btn-primary btn-scan" type="button" disabled>Scan charts</button>
+            <p id="scanStatus" class="scan-status" role="status" aria-live="polite">Loading charts…</p>
+          </section>
+          <div id="rerunNotice" class="live-notice hidden" role="status"><span id="rerunText"></span></div>
+
+          <section id="resultSection" class="result card hidden" aria-live="polite" aria-labelledby="resultTitle">
+            <div class="result-head">
+              <div>
+                <p class="eyebrow" id="resultMeta"></p>
+                <h2 id="resultTitle" class="verdict"></h2>
+                <p id="resultSummary" class="muted"></p>
+              </div>
+              <div class="score-ring" id="scoreRing"><strong id="scoreValue">0</strong><span>/ 10</span></div>
+            </div>
+            <ul id="blockList" class="block-list"></ul>
+            <dl id="levels" class="levels"></dl>
+            <div class="result-grid">
+              <div><h3>Timeframes</h3><ul id="timeframeRows" class="tf-rows"></ul></div>
+              <div>
+                <h3>Scorecard</h3><ul id="scoreRows" class="score-rows"></ul>
+                <h3>News</h3><p id="newsNote" class="muted"></p>
+              </div>
+              <div>
+                <h3>Reasons</h3><ul id="reasonList" class="plain-list"></ul>
+                <h3>Cancel the idea if</h3><ul id="invalidList" class="plain-list"></ul>
+              </div>
+            </div>
+            <details id="seenDetails"><summary>Pictures the AI received</summary><div id="seenGrid" class="seen-grid"></div></details>
+            <div class="card-actions">
+              <button id="saveAnalysisToJournal" class="btn btn-ghost" type="button">Save to journal</button>
+              <span id="lastAnalysisTime" class="muted"></span>
+            </div>
+          </section>
+          <p id="scanError" class="error-banner hidden" role="alert"></p>
+
+          <div class="section-title">
+            <h2>Charts</h2>
+            <div class="card-actions">
+              <button id="uploadTrigger" class="btn btn-ghost" type="button">Upload screenshots</button>
+              <button id="reloadCharts" class="btn btn-ghost" type="button">Reload</button>
+            </div>
+          </div>
+          <input id="uploadInput" class="visually-hidden" type="file" accept="image/*" multiple />
+          <div id="chartGrid" class="chart-grid"></div>
+
+          <details class="card calculator">
+            <summary>Position size calculator</summary>
+            <div class="size-grid">
+              <label>Balance (USD) <input id="sizeBalance" type="number" min="0" step="any" inputmode="decimal" /></label>
+              <label>Risk % <input id="sizeRisk" type="number" min="0" max="100" step="any" inputmode="decimal" /></label>
+              <label>Entry price <input id="sizeEntry" type="number" min="0" step="any" inputmode="decimal" /></label>
+              <label>Stop price <input id="sizeStop" type="number" min="0" step="any" inputmode="decimal" /></label>
+            </div>
+            <p id="sizeResult" class="muted" role="status"></p>
+          </details>
         </div>
 
-        <main class="dashboard-grid">
-          <section class="workspace-panel glass-card chart-panel" aria-labelledby="chartTitle">
-            <div class="section-head">
-              <div>
-                <p class="eyebrow">TradingView Visual Preview</p>
-                <h2 id="chartTitle">Chart & Timeframe</h2>
-              </div>
-              <button id="reloadChart" class="ghost-btn small-btn" type="button">Reload Chart</button>
+        <section data-panel="journal" class="card panel journal-panel hidden" aria-labelledby="journalTitle">
+          <div class="section-title">
+            <h2 id="journalTitle">Trade journal</h2>
+            <div class="card-actions">
+              <button id="exportCsv" class="btn btn-ghost" type="button">Export CSV</button>
+              <button id="exportPdf" class="btn btn-ghost" type="button">Export PDF</button>
             </div>
-            <div class="chart-workflow-layout">
-              <div class="chart-main-column">
-                <div class="control-grid compact-controls">
-                  <label>Asset <select id="assetSelect"></select></label>
-                  <label>Timeframe
-                    <select id="timeframeSelect">
-                      <option value="1M">Monthly</option><option value="1W">Weekly</option><option value="D">Daily</option><option value="240">H4</option><option value="60">H1</option><option value="30">M30</option><option value="15" selected>M15</option><option value="5">M5</option>
-                    </select>
-                  </label>
-                </div>
-                <div id="tradingViewContainer" class="tv-box" aria-label="TradingView chart"></div>
-              </div>
-              <aside class="asset-info-panel" aria-labelledby="assetInfoTitle">
-                <p class="eyebrow">Selected Market</p>
-                <h3 id="assetInfoTitle">Asset Info</h3>
-                <dl class="asset-info-list">
-                  <div><dt>Selected asset</dt><dd id="assetInfoName">—</dd></div>
-                  <div><dt>TradingView symbol</dt><dd id="assetInfoSymbol">—</dd></div>
-                  <div><dt>Timeframe</dt><dd id="assetInfoTimeframe">—</dd></div>
-                  <div><dt>Market-data status</dt><dd id="assetInfoPriceStatus">Not checked.</dd></div>
-                  <div><dt>Session note</dt><dd id="assetInfoSession">Local demo session only.</dd></div>
-                </dl>
-                <div class="indicator-note compact-checklist"><strong>Important:</strong> TradingView is a visual chart preview only. Automatic analysis uses backend market-data providers when configured.</div>
-              </aside>
-            </div>
+          </div>
+          <form id="journalForm" class="journal-form">
+            <fieldset><legend>Trade setup</legend>
+              <label>Date <input id="jDate" type="datetime-local" /></label><label>Symbol <select id="jAsset"></select></label><label>Strategy <input id="jStrategy" placeholder="Scalping / Intraday / Swing" /></label><label>Trade type <select id="jType"><option>WATCH</option><option>BUY</option><option>SELL</option><option>NO TRADE</option></select></label><label>Bias <input id="jBias" placeholder="Bullish / Bearish / Neutral" /></label><label>Confidence % <input id="jConfidence" type="number" min="0" max="100" step="1" placeholder="0 to 100" /></label><label>Score /10 <input id="jScore" type="number" min="0" max="10" step="0.5" placeholder="0 to 10" /></label><label>AI model <input id="jModel" placeholder="Model name" /></label>
+            </fieldset>
+            <fieldset><legend>Entry and risk</legend>
+              <label>Entry zone <input id="jEntry" /></label><label>Stop loss <input id="jSl" /></label><label>TP1 <input id="jTp1" /></label><label>TP2 <input id="jTp2" /></label><label>TP3 <input id="jTp3" /></label><label>Risk-reward <input id="jRr" placeholder="1:2" /></label>
+            </fieldset>
+            <fieldset><legend>Result and notes</legend>
+              <label>Final result <select id="jResult"><option>Pending</option><option>Win</option><option>Loss</option><option>Breakeven</option><option>No trade taken</option></select></label><label>Profit/loss notes <textarea id="jProfitNotes" rows="3"></textarea></label><label>AI reasons <textarea id="jReasons" rows="3"></textarea></label><label>AI decision / risk note <textarea id="jAiDecision" rows="3"></textarea></label><label>Manual notes <textarea id="jNotes" rows="3"></textarea></label>
+              <button class="btn btn-primary" type="submit">Add journal entry</button>
+            </fieldset>
+          </form>
+          <div class="journal-filters" aria-label="Journal filters">
+            <label>Symbol <select id="filterSymbol"><option value="">All symbols</option></select></label><label>Trade type <select id="filterType"><option value="">All types</option><option>BUY</option><option>SELL</option><option>WATCH</option><option>NO TRADE</option></select></label><label>Min score <input id="filterScoreMin" type="number" min="0" max="10" step="0.5" /></label><label>Max score <input id="filterScoreMax" type="number" min="0" max="10" step="0.5" /></label><label>Result <select id="filterResult"><option value="">All results</option><option>Pending</option><option>Win</option><option>Loss</option><option>Breakeven</option><option>No trade taken</option></select></label><label>From <input id="filterDateFrom" type="date" /></label><label>To <input id="filterDateTo" type="date" /></label><label>Search notes <input id="filterNotes" /></label><button id="clearJournalFilters" class="btn btn-ghost" type="button">Clear filters</button>
+          </div>
+          <div class="table-wrap"><table class="journal-table"><thead><tr><th>Date</th><th>Symbol</th><th>Strategy</th><th>Type</th><th>Bias</th><th>Confidence</th><th>Score</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>R:R</th><th>Result</th><th>AI decision</th><th>Manual notes</th><th></th></tr></thead><tbody id="journalBody"></tbody></table></div>
+        </section>
+
+        <div data-panel="settings" class="settings-grid hidden">
+          <section class="card panel">
+            <h2>AI providers</h2>
+            <p class="muted">Keys are stored in Vercel, never in this page.</p>
+            <div id="providerStatusBadges" class="badges" aria-live="polite"></div>
           </section>
-
-          <aside class="workspace-panel glass-card calendar-panel" aria-labelledby="calendarTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">News Risk</p><h2 id="calendarTitle">MetaTrader / MQL5 Economic Calendar</h2></div>
-              <button id="reloadCalendar" class="ghost-btn small-btn" type="button">Reload</button>
+          <section class="card panel">
+            <h2>Your data</h2>
+            <p class="muted">The journal is stored only in this browser. Export a backup regularly.</p>
+            <div class="card-actions">
+              <button id="exportBackup" class="btn btn-ghost" type="button">Export backup</button>
+              <button id="importBackupTrigger" class="btn btn-ghost" type="button">Import backup</button>
+              <button id="clearLocalData" class="btn btn-danger" type="button">Clear all local data</button>
             </div>
-            <p class="calendar-provider-note">Calendar data provided by MetaTrader / MQL5.</p>
-            <a id="calendarFallbackLink" class="ghost-link calendar-fallback-link" href="https://www.mql5.com/en/economic-calendar" target="_blank" rel="noopener noreferrer">Open MQL5 Economic Calendar</a>
-            <div id="calendarWidget" class="calendar-widget" aria-label="MetaTrader Economic Calendar"></div>
-            <div class="risk-warning news-risk-box"><strong>News risk warning:</strong> Economic calendar data is provided for information only. Always verify high-impact news before trading. No Trade Setup is allowed during unclear or high-risk news conditions.</div>
-          </aside>
-
-          <section class="workspace-panel glass-card analysis-panel" aria-labelledby="analysisTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">Automatic AI Analysis</p><h2 id="analysisTitle">Run Secure Serverless Analysis</h2><p class="section-helper">Run secure serverless analysis using your selected AI provider. API keys stay protected in backend environment variables.</p></div>
-              <span id="apiStatus" class="status-pill neutral" role="status" aria-live="polite">API status: idle</span>
-            </div>
-            <div class="analysis-controls provider-controls">
-              <label>Primary AI Analyzer <select id="primaryProvider"><option value="openai" selected>ChatGPT / OpenAI</option><option value="anthropic">Claude / Anthropic</option><option value="gemini">Google Gemini</option><option value="xai">Grok / xAI</option><option value="microsoft">Microsoft / Azure AI</option></select></label>
-              <label>Second Opinion Reviewer <select id="reviewProvider"><option value="none" selected>None</option><option value="openai">ChatGPT / OpenAI</option><option value="anthropic">Claude / Anthropic</option><option value="gemini">Google Gemini</option><option value="xai">Grok / xAI</option><option value="microsoft">Microsoft / Azure AI</option></select></label>
-              <div id="providerStatusBadges" class="provider-status-badges" aria-live="polite"></div>
-            </div>
-            <div class="analysis-controls">
-              <label>Analysis asset <select id="analysisAssetSelect"></select></label>
-              <label>Strategy mode <select id="strategyMode"><option>Scalping</option><option selected>Intraday</option><option>Swing</option></select></label>
-              <label>Risk profile <select id="riskProfile"><option>Conservative</option><option selected>Balanced</option><option>Aggressive</option></select></label>
-              <label>Analysis depth <select id="analysisDepth"><option>Fast</option><option selected>Standard</option><option>Deep</option></select></label>
-            </div>
-            <div class="analysis-actions">
-              <button id="runAnalysis" class="primary-btn glow-action" type="button">Run AI Analysis</button>
-              <button id="reviewAnalysis" class="ghost-btn" type="button" disabled>Run Selected Review</button>
-              <button id="saveAnalysisToJournal" class="ghost-btn" type="button" disabled>Save AI Result to Journal</button>
-              <span id="lastAnalysisTime" class="last-analysis">Last analysis: never</span>
-            </div>
-            <div id="analysisError" class="error-text" role="alert"></div>
-            <div id="analysisResult" class="ai-result-grid" aria-live="polite">
-              <div class="empty-state result-empty"><strong>No AI analysis yet.</strong><span>Select your settings and run analysis. If backend keys are missing, the dashboard will show a clear configuration message.</span></div>
-            </div>
-          </section>
-
-          <section class="workspace-panel glass-card score-panel" aria-labelledby="scoreTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">Auto Trade Filter</p><h2 id="scoreTitle">Automatic 10-Point Scorecard</h2></div>
-              <span id="scoreBadge" class="score-badge score-no-trade">0 / 10</span>
-            </div>
-            <div id="autoScoreGrid" class="score-grid" aria-label="Automatic scorecard criteria"></div>
-            <div id="tradeDecision" class="decision-box no-trade">No Trade Setup — wait for better price action confirmation.</div>
-            <div id="noTradeWarning" class="no-trade-warning">BUY/SELL setup labels are blocked unless the score is 8/10+ with confirmation, invalidation, risk management, and news-risk checks.</div>
-            <ul class="rules-list"><li>0–5 = No Trade</li><li>6–7 = Watch only</li><li>8 = Valid setup</li><li>9 = Strong setup</li><li>10 = Rare A+ setup</li></ul>
-          </section>
-
-          <section class="workspace-panel glass-card journal-panel" aria-labelledby="journalTitle">
-            <div class="section-head">
-              <div><p class="eyebrow">Execution Discipline</p><h2 id="journalTitle">Trade Journal</h2></div>
-              <div class="journal-actions action-stack">
-                <div class="export-actions" aria-label="Journal export and import actions">
-                  <button id="exportCsv" class="ghost-btn small-btn" type="button">Export CSV</button>
-                  <button id="exportPdf" class="ghost-btn small-btn" type="button">Export PDF</button>
-                  <button id="exportBackup" class="ghost-btn small-btn" type="button">Export JSON Backup</button>
-                  <button id="importBackupTrigger" class="ghost-btn small-btn" type="button">Import JSON Backup</button>
-                </div>
-                <div class="danger-zone" aria-label="Danger Zone"><span>Danger Zone</span><button id="clearLocalData" class="danger-btn small-btn" type="button">Clear All Local Data</button></div>
-                <input id="importBackupFile" class="visually-hidden" type="file" accept="application/json,.json" />
-              </div>
-            </div>
+            <input id="importBackupFile" class="visually-hidden" type="file" accept="application/json,.json" />
             <p id="backupStatus" class="backup-status" role="status" aria-live="polite"></p>
-            <form id="journalForm" class="journal-form grouped-journal-form">
-              <fieldset class="journal-fieldset"><legend>Trade Setup</legend>
-                <label>Date <input id="jDate" type="datetime-local" /></label><label>Symbol <select id="jAsset"></select></label><label>Strategy mode <input id="jStrategy" placeholder="Scalping / Intraday / Swing" /></label><label>Trade type <select id="jType"><option>WATCH</option><option>BUY</option><option>SELL</option><option>NO TRADE</option></select></label><label>Bias <input id="jBias" placeholder="Bullish / Bearish / Neutral" /></label><label>Confidence % <input id="jConfidence" type="number" min="0" max="100" step="1" placeholder="70" /></label><label>Score /10 <input id="jScore" type="number" min="0" max="10" step="0.5" placeholder="8" /></label><label>AI model used <input id="jModel" placeholder="Model name" /></label>
-              </fieldset>
-              <fieldset class="journal-fieldset"><legend>Entry & Risk</legend>
-                <label>Entry zone <input id="jEntry" placeholder="Entry zone" /></label><label>Stop loss <input id="jSl" placeholder="Stop loss" /></label><label>TP1 <input id="jTp1" placeholder="First target" /></label><label>TP2 <input id="jTp2" placeholder="Second target" /></label><label>TP3 <input id="jTp3" placeholder="Third target" /></label><label>Risk-reward <input id="jRr" placeholder="Example: 1:2" /></label>
-              </fieldset>
-              <fieldset class="journal-fieldset"><legend>Result</legend>
-                <label>Manual final result later <select id="jResult"><option>Pending</option><option>Win</option><option>Loss</option><option>Breakeven</option><option>No trade taken</option></select></label><label>Profit/loss notes <textarea id="jProfitNotes" rows="3" placeholder="P/L amount, partials, management notes..."></textarea></label>
-              </fieldset>
-              <fieldset class="journal-fieldset"><legend>AI Evidence & Notes</legend>
-                <label>AI reasons <textarea id="jReasons" rows="3" placeholder="Main AI reasons..."></textarea></label><label>AI decision / risk note <textarea id="jAiDecision" rows="3" placeholder="AI decision, confirmation, invalidation, risk/news warning..."></textarea></label><label>Manual notes <textarea id="jNotes" rows="3" placeholder="Personal notes, psychology, execution review..."></textarea></label><button class="primary-btn" type="submit">Add Journal Entry</button>
-              </fieldset>
-            </form>
-            <div class="journal-filters" aria-label="Journal filters">
-              <label>Symbol <select id="filterSymbol"><option value="">All symbols</option></select></label><label>Trade type <select id="filterType"><option value="">All trade types</option><option>BUY</option><option>SELL</option><option>WATCH</option><option>NO TRADE</option></select></label><label>Min score <input id="filterScoreMin" type="number" min="0" max="10" step="0.5" placeholder="0" /></label><label>Max score <input id="filterScoreMax" type="number" min="0" max="10" step="0.5" placeholder="10" /></label><label>Result <select id="filterResult"><option value="">All results</option><option>Pending</option><option>Win</option><option>Loss</option><option>Breakeven</option><option>No trade taken</option></select></label><label>Date from <input id="filterDateFrom" type="date" /></label><label>Date to <input id="filterDateTo" type="date" /></label><label class="filter-search">Search notes <input id="filterNotes" placeholder="AI decision, reasons, manual notes..." /></label><button id="clearJournalFilters" class="ghost-btn small-btn" type="button">Clear Filters</button>
-            </div>
-            <div class="journal-table-wrap"><table class="journal-table"><thead><tr><th>Date</th><th>Symbol</th><th>Strategy</th><th>Type</th><th>Bias</th><th>Confidence</th><th>Score</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>TP3</th><th>R:R</th><th>Result</th><th>AI Decision</th><th>Manual Notes</th><th></th></tr></thead><tbody id="journalBody"></tbody></table></div>
           </section>
-        </main>
-      </div>
+          <section class="card panel">
+            <h2>Display and session</h2>
+            <div class="card-actions">
+              <button id="themeToggle" class="btn btn-ghost" type="button">Light mode</button>
+              <button id="logoutBtn" class="btn btn-danger" type="button">Log out</button>
+            </div>
+          </section>
+        </div>
+      </main>
+      <p class="risk-line">Decision support for education only. It does not execute trades or guarantee profit. Trading can cause significant losses.</p>
     </section>
   </div>
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-  <script src="app.js?v=20260618-analyze-flow-fix"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const providerOptions = [
-        ['openai', 'ChatGPT / OpenAI'],
-        ['anthropic', 'Claude / Anthropic'],
-        ['gemini', 'Google Gemini'],
-        ['xai', 'Grok / xAI'],
-        ['microsoft', 'Microsoft / Azure AI']
-      ];
-
-      const primaryProvider = document.getElementById('primaryProvider');
-      const reviewProvider = document.getElementById('reviewProvider');
-
-      if (primaryProvider) {
-        primaryProvider.innerHTML = providerOptions.map(([value, label], index) => `<option value="${value}"${index === 0 ? ' selected' : ''}>${label}</option>`).join('');
-      }
-
-      if (reviewProvider) {
-        reviewProvider.innerHTML = '<option value="none" selected>None</option>' + providerOptions.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
-      }
-
-      fetch('/api/provider-status')
-        .then((response) => response.ok ? response.json() : null)
-        .then((data) => {
-          if (data && typeof renderProviderStatuses === 'function') {
-            renderProviderStatuses(data.statuses || data);
-          }
-        })
-        .catch(() => {});
-    });
-  </script>
+  <script src="live.js?v=20261229"></script>
+  <script src="journal.js?v=20261229"></script>
+  <script src="scan.js?v=20261229"></script>
+  <script src="app.js?v=20261229"></script>
 </body>
 </html>
