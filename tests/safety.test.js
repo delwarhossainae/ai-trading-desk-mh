@@ -21,6 +21,20 @@ test('paid routes require the dashboard password', async () => {
   assert.strictEqual(await call('correct horse', encodeURIComponent('correct horse')), 'allowed');
 });
 
+test('the app accepts its own address but not another site', async () => {
+  process.env.ALLOWED_ORIGIN = 'https://live.example';
+  const run = async (origin) => {
+    const res = { code: 200, setHeader() {}, status(code) { this.code = code; return this; }, json() {}, end() {} };
+    process.env.DASHBOARD_ACCESS_KEY = 'pw';
+    const blocked = await guardRequest({ method: 'POST', headers: { 'content-type': 'application/json', 'x-access-key': 'pw', origin, host: 'preview.example' }, socket: {} }, res);
+    return blocked ? res.code : 'allowed';
+  };
+  assert.strictEqual(await run('https://preview.example'), 'allowed');
+  assert.strictEqual(await run('https://live.example'), 'allowed');
+  assert.strictEqual(await run('https://other.example'), 403);
+  delete process.env.ALLOWED_ORIGIN;
+});
+
 test('score cannot exceed the scorecard total', () => {
   const result = normalizeAnalysisResult({ decision: 'Buy Setup', score: 9, scorecard: { marketStructure: 1 } });
   assert.strictEqual(result.score, 1);

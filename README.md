@@ -1,18 +1,15 @@
-# AI Trading Desk MH — Automatic AI Analysis MVP
+# AI Trading Desk MH — Chart Scan
 
-A premium, responsive trading-analysis dashboard that keeps TradingView as a visual chart preview while moving automatic AI analysis to secure backend/serverless API routes.
+Eight TradingView timeframes (Monthly, Weekly, Daily, H4, H1, M30, M15, M5) and an economic calendar on one screen. **Scan charts** takes a picture of each and sends the nine pictures to Claude or OpenAI. No market-data or calendar API is needed for a scan.
 
-## What is included
+## How a scan works
 
-- Password login, checked by the server before any analysis, market data or calendar request.
-- TradingView Advanced Chart widget for visual preview only.
-- Economic calendar display for visual review.
-- Automatic AI Analysis panel with asset, strategy mode, risk profile, analysis depth, API status, and last-analysis time.
-- Serverless API route structure for `/api/market-data`, `/api/economic-events`, and `/api/analyze`.
-- Standalone `/api/review` is disabled; use `/api/analyze` with a reviewer provider.
-- Provider abstraction for forex/metals, crypto, oil, and stocks market-data adapters.
-- Auto 10-point scorecard, trade journal, CSV export, PDF / print export, and JSON local backup export/import.
-- Dark/light mode and mobile-first responsive layout.
+- Pick a pair; all charts and the calendar follow it.
+- Press **Scan charts** and allow the browser to share **this tab**. One-click capture needs Chrome or Edge on a computer. Elsewhere, use **Upload screenshots** (nine images, named so they sort in the order above, calendar last).
+- `/api/scan` checks the dashboard password, sends the pictures to the AI, then applies the rules in `lib/safety/scanRules.js`. Unreadable or mismatched pictures, news risk, or Weekly/Daily disagreement give **No Trade**.
+- A scan needs `DASHBOARD_ACCESS_KEY` plus `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. `ANTHROPIC_MODEL` and `OPENAI_MODEL` override the defaults.
+- The journal, position-size calculator, CSV/PDF export and backup stay in the browser.
+- The earlier `/api/analyze` routes are still on the server but the page no longer calls them.
 
 ## Safety and trading rules
 
@@ -34,7 +31,7 @@ OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_MODEL=gpt-5-mini
 
 ANTHROPIC_API_KEY=your_anthropic_api_key_here
-ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_MODEL=claude-opus-5-6
 
 XAI_API_KEY=your_xai_api_key_here
 XAI_MODEL=grok-4
